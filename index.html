@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Coding AI — Multi-language</title>
+  <style>
+    body{font-family:Arial;max-width:900px;margin:20px auto;padding:10px}
+    textarea{width:100%;height:180px;font-family:monospace}
+    pre{background:#f6f6f6;padding:10px;border-radius:6px;white-space:pre-wrap}
+    .row{display:flex;gap:8px}
+    button{padding:8px 12px}
+    select, input[type=text]{padding:6px}
+  </style>
+</head>
+<body>
+  <h1>Coding AI — Multi-language</h1>
+  <p>Enter your token (from CODING_AI_TOKEN env): <input id="token" type="text" placeholder="Bearer token"></p>
+  <p>Choose language: 
+    <select id="language">
+      <option value="python">Python</option>
+      <option value="node">Node (JS)</option>
+      <option value="go">Go</option>
+    </select>
+  </p>
+
+  <h3>Prompt (for generation)</h3>
+  <textarea id="prompt" placeholder="Write a function that ..."></textarea>
+  <div class="row" style="margin-top:8px">
+    <button onclick="generateCode()">Generate Code</button>
+    <button onclick="generateTests()">Generate Tests</button>
+    <button onclick="reviewCode()">Code Review</button>
+    <button onclick="runCode()">Run Code</button>
+  </div>
+
+  <h3>Code</h3>
+  <textarea id="code" placeholder="# code will appear here"></textarea>
+  <h3>Result</h3>
+  <pre id="result">No result yet</pre>
+
+<script>
+function bearerHeaders(){
+  const tok = document.getElementById('token').value || '';
+  return { "Content-Type":"application/json", "Authorization": "Bearer " + tok };
+}
+
+async function generateCode(){
+  const p = document.getElementById('prompt').value;
+  if(!p){ alert('Write a prompt'); return; }
+  document.getElementById('result').textContent = 'Generating...';
+  const res = await fetch('/generate', {method:'POST', headers: bearerHeaders(), body: JSON.stringify({prompt: p})});
+  const j = await res.json();
+  if(j.error){ document.getElementById('result').textContent = 'Error: '+JSON.stringify(j); return; }
+  let txt = j.text || j;
+  const m = txt.match(/```(?:\w*\n)?([\s\S]*?)```/i);
+  const code = m ? m[1].trim() : txt;
+  document.getElementById('code').value = code;
+  document.getElementById('result').textContent = 'Generated. Edit if you want, then Run.';
+}
+
+async function generateTests(){
+  const code = document.getElementById('code').value;
+  const language = document.getElementById('language').value;
+  if(!code){ alert('Write code first'); return; }
+  document.getElementById('result').textContent = 'Generating tests...';
+  const res = await fetch('/generate-tests', {method:'POST', headers: bearerHeaders(), body: JSON.stringify({code, language})});
+  const j = await res.json();
+  if(j.error){ document.getElementById('result').textContent = 'Error: '+JSON.stringify(j); return; }
+  let txt = j.text || j;
+  const m = txt.match(/```(?:\w*\n)?([\s\S]*?)```/i);
+  const tests = m ? m[1].trim() : txt;
+  document.getElementById('result').textContent = 'Tests generated:\\n\\n' + tests;
+}
+
+async function reviewCode(){
+  const code = document.getElementById('code').value;
+  const language = document.getElementById('language').value;
+  if(!code){ alert('Write code first'); return; }
+  document.getElementById('result').textContent = 'Reviewing code...';
+  const res = await fetch('/code-review', {method:'POST', headers: bearerHeaders(), body: JSON.stringify({code, language, request: "improve"})});
+  const j = await res.json();
+  if(j.error){ document.getElementById('result').textContent = 'Error: '+JSON.stringify(j); return; }
+  document.getElementById('result').textContent = j.text || JSON.stringify(j, null, 2);
+}
+
+async function runCode(){
+  const code = document.getElementById('code').value;
+  const language = document.getElementById('language').value;
+  if(!code){ alert('Write code first'); return; }
+  document.getElementById('result').textContent = 'Executing...';
+  const res = await fetch('/run', {method:'POST', headers: bearerHeaders(), body: JSON.stringify({code, language, timeout: 8})});
+  const j = await res.json();
+  if(j.error){ document.getElementById('result').textContent = 'Error: '+JSON.stringify(j); return; }
+  document.getElementById('result').textContent = `Exit ${j.returncode}\\nDuration: ${j.duration}s\\n\\nSTDOUT:\\n${j.stdout}\\n\\nSTDERR:\\n${j.stderr}`;
+}
+</script>
+</body>
+</html>
